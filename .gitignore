@@ -104,3 +104,4 @@ Packages/*
 !Packages/
 # 特别不忽略 manifest.json 文件
 !Packages/manifest.json
+.idea
