@@ -10,7 +10,7 @@ namespace World.Terrain
     public static class PerlinNoise
     {
         //频率Frequency 振幅Amplitude
-        public static float[,] Get
+        public static float[,] GetNoiseMap
         (
             int width, int height, float scale,
             int seed,
@@ -43,9 +43,9 @@ namespace World.Terrain
             var halfWidth = width / 2f;
             var halfHeight = height / 2f;
 
-            for (var w = 0; w < width; w++)
+            for (var h = 0; h < height; h++)
             {
-                for (var h = 0; h < height; h++)
+                for (var w = 0; w < width; w++)
                 {
                     var frequency = 1f;
                     var amplitude = 1f;
