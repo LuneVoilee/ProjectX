@@ -1,104 +1,81 @@
 #region
 
-using Sirenix.OdinInspector;
-using Tools.Extensions;
+using System;
 using UnityEngine;
 
 #endregion
 
 namespace World.Terrain
 {
-    public class MapDrawer : SerializedMonoBehaviour
+    public static class MapDrawer
     {
-        private MeshRenderer TextureRenderer;
+        #region 纹理
 
-        private MeshFilter MeshFilter;
-
-        public void DrawMap
-        (
-            DrawMode EDrawMode, float[,] noises, TerrainData[] TerrainDatas,
-            AnimationCurve heightCurve, float heightCtrl, int lodLevel
-        )
+        public static void DrawTexture(Renderer render, Color[] colors)
         {
-            if (!gameObject.TryGetComponentInChildren(out TextureRenderer))
+            try
             {
-                Debug.Log("请添加Renderer组件");
+                var texture = GenerateTexture(colors);
+                DrawTexture(render, texture);
             }
-
-            if (!gameObject.TryGetComponentInChildren(out MeshFilter))
+            catch (Exception e)
             {
-                Debug.Log("请添加MeshFilter组件");
+                Debug.LogException(e);
             }
+        }
 
-            var width = noises.GetLength(0);
-            var height = noises.GetLength(1);
-            var texture = new Texture2D(width, height);
-            texture.filterMode = FilterMode.Point;
-            texture.wrapMode = TextureWrapMode.Repeat;
-            var colors = new Color[width * height];
+        public static void DrawTexture(Renderer render, Texture texture)
+        {
+            render.sharedMaterial.mainTexture = texture;
+            // 不要修改localScale，让mesh自己的顶点坐标决定大小
+            // render.transform.localScale = new Vector3(texture.width, 1, texture.height);
+        }
 
-            switch (EDrawMode)
-            {
-                case DrawMode.Color:
-                    for (var h = 0; h < height; h++)
-                    {
-                        for (var w = 0; w < width; w++)
-                        {
-                            var terrainHeight = noises[w, h];
-                            colors[w + width * h] = SelectColor(terrainHeight, TerrainDatas);
-                        }
-                    }
-
-                    break;
-
-                case DrawMode.Noise:
-                    for (var h = 0; h < height; h++)
-                    {
-                        for (var w = 0; w < width; w++)
-                        {
-                            colors[w + width * h] = Color.Lerp(Color.black, Color.white,
-                                noises[w, h]);
-                        }
-                    }
-
-                    break;
-
-                case DrawMode.Height:
-                    var meshData = MeshGenerator.Generate(noises, heightCurve, heightCtrl, lodLevel);
-                    var mesh = meshData.ToMesh();
-
-                    MeshFilter.mesh = mesh;
-
-                    for (var h = 0; h < height; h++)
-                    {
-                        for (var w = 0; w < width; w++)
-                        {
-                            var terrainHeight = noises[w, h];
-                            colors[w + width * h] = SelectColor(terrainHeight, TerrainDatas);
-                        }
-                    }
-
-                    break;
-            }
-
+        public static Texture2D GenerateTexture(Color[] colors)
+        {
+            var size = MapGenerator.MapChunkSize;
+            var texture = new Texture2D(size, size);
             texture.SetPixels(colors);
             texture.Apply();
-
-            TextureRenderer.sharedMaterial.mainTexture = texture;
-            TextureRenderer.transform.localScale = new Vector3(width, 1, height);
+            return texture;
         }
 
-        private Color SelectColor(float terrainHeight, TerrainData[] TerrainDatas)
+        #endregion
+
+
+        #region 网格
+
+        public static void DrawMesh
+        (
+            MeshFilter filter, float[,] noises, AnimationCurve curve,
+            float heightCtrl, int lodLevel
+        )
         {
-            foreach (var terrain in TerrainDatas)
+            try
             {
-                if (terrainHeight <= terrain.MaxHeight)
-                {
-                    return terrain.Color;
-                }
+                var meshData = GenerateMesh(noises, curve, heightCtrl, lodLevel);
+                DrawMesh(filter, meshData.ToMesh());
             }
-
-            return Color.black;
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
         }
+
+        public static MeshData GenerateMesh
+        (
+            float[,] noises,
+            AnimationCurve curve, float heightCtrl, int lodLevel
+        )
+        {
+            return MeshGenerator.Generate(noises, curve, heightCtrl, lodLevel);
+        }
+
+        public static void DrawMesh(MeshFilter filter, Mesh mesh)
+        {
+            filter.mesh = mesh;
+        }
+
+        #endregion
     }
 }

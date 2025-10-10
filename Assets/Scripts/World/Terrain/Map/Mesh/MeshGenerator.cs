@@ -11,9 +11,11 @@ namespace World.Terrain
         public static MeshData Generate
         (
             float[,] noises,
-            AnimationCurve heightCurve, float heightCtrl, int lodLevel
+            AnimationCurve curve, float heightCtrl, int lodLevel
         )
         {
+            var heightCurve = new AnimationCurve(curve.keys);
+
             var width = noises.GetLength(0);
             var height = noises.GetLength(1);
 
@@ -25,7 +27,7 @@ namespace World.Terrain
 
             var vertexIndex = 0;
 
-            var meshData = new MeshData(width, height);
+            var meshData = new MeshData(CountPerRow, CountPerRow);
 
             /*for (var h = 0; h < height; h += LoopJumper)
             {
@@ -51,7 +53,7 @@ namespace World.Terrain
                     var curHeight = heightCurve.Evaluate(noises[w, h]) * heightCtrl;
                     var curIndex = vertexIndex;
 
-                    meshData.Vertices[curIndex] = new Vector3(w - topLeftW, curHeight, h - topLeftH);
+                    meshData.Vertices[curIndex] = new Vector3(w + topLeftW, curHeight, h - topLeftH);
                     meshData.UVs[curIndex] = new Vector2(w / (float)width, h / (float)height);
 
                     if (w < width - 1 && h < height - 1)
