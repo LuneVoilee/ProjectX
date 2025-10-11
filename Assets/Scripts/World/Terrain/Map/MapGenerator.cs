@@ -2,25 +2,29 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
+using System.Diagnostics;
+using Cysharp.Threading.Tasks;
+using Setting;
 using Sirenix.OdinInspector;
 using Tools.Attribute;
 using Tools.Extensions;
 using UnityEngine;
+using World.Terrain.Strategy;
+using Debug = UnityEngine.Debug;
 
 #endregion
 
 namespace World.Terrain
 {
     [Serializable]
-    public enum TerrainType
+    public enum ETerrainType
     {
         Land,
         Water
     }
 
     [Serializable]
-    public enum DrawMode
+    public enum EDrawMode
     {
         Noise,
         Color,
@@ -67,7 +71,7 @@ namespace World.Terrain
 
 
         [BoxGroup("类型")] [LabelText("绘制模式")] [OnValueChanged("OnValueChanged")]
-        public DrawMode EDrawMode;
+        public EDrawMode DrawMode;
 
         public const int MapChunkSize = 241;
 
@@ -89,27 +93,37 @@ namespace World.Terrain
         [BoxGroup("噪声设置")] [LabelText("偏移")] [OnValueChanged("OnValueChanged")]
         public Vector2 Offset;
 
-        private bool ShowTerrainDatas => EDrawMode == DrawMode.Color || EDrawMode == DrawMode.Height;
+        private bool ShowTerrainDatas => DrawMode == EDrawMode.Color || DrawMode == EDrawMode.Height;
 
         [BoxGroup("颜色设置")] [ShowIf("ShowTerrainDatas")] [OnValueChanged("OnValueChanged")]
         public TerrainData[] TerrainDatas = { };
 
         [BoxGroup("细节设置")]
         [LabelText("LOD等级")]
-        [ShowIf("EDrawMode", DrawMode.Height)]
+        [ShowIf("DrawMode", EDrawMode.Height)]
         [OnValueChanged("OnValueChanged")]
         [Range(0, 6)]
         public int LODLevel;
 
-        [BoxGroup("高度设置")] [LabelText("高度曲线")] [ShowIf("EDrawMode", DrawMode.Height)] [OnValueChanged("OnValueChanged")]
+        [BoxGroup("高度设置")] [LabelText("高度曲线")] [ShowIf("DrawMode", EDrawMode.Height)] [OnValueChanged("OnValueChanged")]
         public AnimationCurve HeightCurve;
 
-        [BoxGroup("高度设置")] [LabelText("高度调整")] [ShowIf("EDrawMode", DrawMode.Height)] [OnValueChanged("OnValueChanged")]
+        [BoxGroup("高度设置")] [LabelText("高度调整")] [ShowIf("DrawMode", EDrawMode.Height)] [OnValueChanged("OnValueChanged")]
         public float HeightCtrl;
+
+
+        [BoxGroup("性能设置")]
+        [LabelText("生成策略")]
+        [InfoBox("MainThread: 主线程执行(快速但阻塞)\n" +
+                 "UniTask: 多线程(避免阻塞)\n" +
+                 "JobSystem: Job+Burst(最快，推荐)")]
+        public ChunkGenerationStrategyFactory.StrategyType GenerationStrategy =
+            ChunkGenerationStrategyFactory.StrategyType.JobSystem;
 
         private MeshRenderer m_TextureRenderer;
 
         private MeshFilter m_MeshFilter;
+
 
         #region 数值限制
 
@@ -154,16 +168,16 @@ namespace World.Terrain
 
             var mapData = CalculateMapData();
 
-            MapDrawer.DrawTexture(meshRenderer, mapData.ColorMap);
-            if (EDrawMode == DrawMode.Height)
+            MapHelper.DrawTexture(meshRenderer, mapData.ColorMap);
+            if (DrawMode == EDrawMode.Height)
             {
-                MapDrawer.DrawMesh(filter, mapData.NoiseMap, HeightCurve, HeightCtrl, LODLevel);
+                MapHelper.DrawMesh(filter, mapData.NoiseMap, HeightCurve, HeightCtrl, LODLevel);
             }
         }
 
-        private Color SelectColor(float terrainHeight, TerrainData[] TerrainDatas)
+        private Color SelectColor(float terrainHeight, TerrainData[] terrainDatas)
         {
-            foreach (var terrain in TerrainDatas)
+            foreach (var terrain in terrainDatas)
             {
                 if (terrainHeight <= terrain.MaxHeight)
                 {
@@ -176,70 +190,105 @@ namespace World.Terrain
 
         #endregion
 
-        #region 运行期通过多线程处理MapData
 
-        private Queue<DataThreadInfo<MapData>> m_MapDataThreadInfoQueue = new();
-        private Queue<DataThreadInfo<MeshData>> m_MeshDataThreadInfoQueue = new();
+        #region UniTask实现多线程
 
-        private struct DataThreadInfo<T>
+        /// <summary>
+        ///     使用UniTask异步生成地图数据
+        /// </summary>
+        public async UniTask<MapData> RequestMapDataAsync()
         {
-            public Action<T> Callback;
-            public T Data;
-        }
-
-        public void RequestMapData(Action<MapData> callback)
-        {
-            ThreadStart threadStart = () => MapDataThread(callback);
-            var newThread = new Thread(threadStart);
-            newThread.Start();
-        }
-
-        public void RequestMeshData(MapData data, Action<MeshData> callback)
-        {
-            ThreadStart threadStart = () => MeshDataThread(data, callback);
-            var newThread = new Thread(threadStart);
-            newThread.Start();
-        }
-
-        private void MapDataThread(Action<MapData> callback)
-        {
-            var mapData = CalculateMapData();
-            lock (m_MapDataThreadInfoQueue)
+            Stopwatch sw = null;
+            if (PerformanceHub.Instance.EnablePerformanceLog)
             {
-                m_MapDataThreadInfoQueue.Enqueue(new DataThreadInfo<MapData> { Callback = callback, Data = mapData });
-            }
-        }
-
-        private void MeshDataThread(MapData data, Action<MeshData> callback)
-        {
-            var meshData = MapDrawer.GenerateMesh(data.NoiseMap, HeightCurve, HeightCtrl, LODLevel);
-            lock (m_MeshDataThreadInfoQueue)
-            {
-                m_MeshDataThreadInfoQueue.Enqueue(new DataThreadInfo<MeshData>
-                    { Callback = callback, Data = meshData });
-            }
-        }
-
-        private void Update()
-        {
-            if (m_MapDataThreadInfoQueue.Count > 0)
-            {
-                for (var i = 0; i < m_MapDataThreadInfoQueue.Count; i++)
-                {
-                    var threadInfo = m_MapDataThreadInfoQueue.Dequeue();
-                    threadInfo.Callback.Invoke(threadInfo.Data);
-                }
+                sw = Stopwatch.StartNew();
             }
 
-            if (m_MeshDataThreadInfoQueue.Count > 0)
+            // 使用UniTask.RunOnThreadPool在后台线程池执行计算密集型任务
+            var mapData = await UniTask.RunOnThreadPool(CalculateMapData);
+
+            if (PerformanceHub.Instance.EnablePerformanceLog && sw != null)
             {
-                for (var i = 0; i < m_MeshDataThreadInfoQueue.Count; i++)
-                {
-                    var threadInfo = m_MeshDataThreadInfoQueue.Dequeue();
-                    threadInfo.Callback.Invoke(threadInfo.Data);
-                }
+                sw.Stop();
+                PLog.LogTiming("UniTask", "MapData计算", sw.ElapsedMilliseconds);
             }
+
+            return mapData;
         }
+
+
+        /// <summary>
+        ///     使用UniTask异步生成网格数据
+        /// </summary>
+        public async UniTask<MeshData> RequestMeshDataAsync(MapData data)
+        {
+            Stopwatch sw = null;
+            if (PerformanceHub.Instance.EnablePerformanceLog)
+            {
+                sw = Stopwatch.StartNew();
+            }
+
+            // MapDrawer.GenerateMesh内部会复制AnimationCurve，所以这里直接传递即可
+            var meshData = await UniTask.RunOnThreadPool(() =>
+                MapHelper.GenerateMesh(data.NoiseMap, HeightCurve, HeightCtrl, LODLevel));
+
+            if (PerformanceHub.Instance.EnablePerformanceLog && sw != null)
+            {
+                sw.Stop();
+                PLog.LogTiming("UniTask", "MeshData计算", sw.ElapsedMilliseconds);
+            }
+
+            return meshData;
+        }
+
+        #endregion
+
+        #region 配置生成器 (工厂方法)
+
+        /// <summary>
+        ///     获取当前地图生成配置
+        /// </summary>
+        public MapGenerationConfig GetMapGenerationConfig()
+        {
+            return new MapGenerationConfig
+            {
+                Width = MapChunkSize,
+                Height = MapChunkSize,
+                Scale = Scale,
+                Seed = Seed,
+                LevelCount = LevelCount,
+                AmplitudePower = AmplitudePower,
+                FrequencyPower = FrequencyPower,
+                Offset = Offset,
+                TerrainDatas = TerrainDatas
+            };
+        }
+
+        /// <summary>
+        ///     获取当前网格生成配置
+        /// </summary>
+        public MeshGenerationConfig GetMeshGenerationConfig()
+        {
+            return new MeshGenerationConfig
+            {
+                HeightCurve = HeightCurve,
+                HeightCtrl = HeightCtrl,
+                LODLevel = LODLevel
+            };
+        }
+
+        /// <summary>
+        ///     创建当前配置的生成策略
+        /// </summary>
+        public IChunkGenerationStrategy CreateStrategy()
+        {
+            return ChunkGenerationStrategyFactory.Create(GenerationStrategy,
+                PerformanceHub.Instance.EnablePerformanceLog);
+        }
+
+        #endregion
+
+        #region 向后兼容接口
 
         public MapData CalculateMapData()
         {
@@ -248,7 +297,7 @@ namespace World.Terrain
                 Offset);
 
             var colors = new Color[MapChunkSize * MapChunkSize];
-            if (EDrawMode == DrawMode.Color || EDrawMode == DrawMode.Height)
+            if (DrawMode == EDrawMode.Color || DrawMode == EDrawMode.Height)
             {
                 for (var h = 0; h < MapChunkSize; h++)
                 {
@@ -259,7 +308,7 @@ namespace World.Terrain
                     }
                 }
             }
-            else if (EDrawMode == DrawMode.Noise)
+            else if (DrawMode == EDrawMode.Noise)
             {
                 for (var h = 0; h < MapChunkSize; h++)
                 {

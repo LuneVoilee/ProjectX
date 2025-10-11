@@ -1,13 +1,14 @@
 #region
 
 using System;
+using Unity.Mathematics;
 using UnityEngine;
 
 #endregion
 
 namespace World.Terrain
 {
-    public static class MapDrawer
+    public static class MapHelper
     {
         #region 纹理
 
@@ -74,6 +75,30 @@ namespace World.Terrain
         public static void DrawMesh(MeshFilter filter, Mesh mesh)
         {
             filter.mesh = mesh;
+        }
+
+        #endregion
+
+        #region 转换
+
+        public static Vector3[] float3ArrayToVector3Array(float3[] arr)
+        {
+            return Array.ConvertAll(arr, x => (Vector3)x);
+        }
+
+        public static Vector2[] float2ArrayToVector2Array(float2[] arr)
+        {
+            return Array.ConvertAll(arr, x => (Vector2)x);
+        }
+
+        public static float2[] Vector2ArrayToFloat2Array(Vector2[] arr)
+        {
+            return Array.ConvertAll(arr, x => (float2)x);
+        }
+
+        public static float3[] Vector3ArrayToFloat3Array(Vector3[] arr)
+        {
+            return Array.ConvertAll(arr, x => (float3)x);
         }
 
         #endregion

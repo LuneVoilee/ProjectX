@@ -1,5 +1,6 @@
 #region
 
+using Unity.Mathematics;
 using UnityEngine;
 
 #endregion
@@ -72,16 +73,16 @@ namespace World.Terrain
 
     public class MeshData
     {
-        public Vector3[] Vertices;
+        public float3[] Vertices;
         public int[] Triangles;
-        public Vector2[] UVs;
+        public float2[] UVs;
         public int TriangleIndex;
 
         public MeshData(int width, int height)
         {
-            Vertices = new Vector3[width * height];
+            Vertices = new float3[width * height];
             Triangles = new int[(width - 1) * (height - 1) * 6];
-            UVs = new Vector2[width * height];
+            UVs = new float2[width * height];
 
             TriangleIndex = 0;
         }
@@ -98,9 +99,9 @@ namespace World.Terrain
         {
             Mesh mesh = new Mesh
             {
-                vertices = Vertices,
+                vertices = MapHelper.float3ArrayToVector3Array(Vertices),
                 triangles = Triangles,
-                uv = UVs
+                uv = MapHelper.float2ArrayToVector2Array(UVs)
             };
             mesh.RecalculateNormals();
             return mesh;
