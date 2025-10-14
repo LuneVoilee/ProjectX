@@ -178,9 +178,9 @@ namespace World.Terrain
         #region 公共API - UniTask模式
 
         /// <summary>
-        ///     异步等待获取加载槽位（UniTask模式）
+        ///     异步等待获取Token
         /// </summary>
-        public async UniTask<IDisposable> AcquireLoadSlotAsync()
+        public async UniTask<IDisposable> AcquireTokenAsync()
         {
             if (!EnableConcurrencyControl)
             {
@@ -194,9 +194,9 @@ namespace World.Terrain
         }
 
         /// <summary>
-        ///     释放加载槽位（UniTask模式）
+        ///     释放Token
         /// </summary>
-        private void UpdateSemaphoreAndCount()
+        private void ReleaseToken()
         {
             Interlocked.Decrement(ref m_CurrentLoadingCount);
             Interlocked.Increment(ref m_TotalLoadedCount);
@@ -224,7 +224,7 @@ namespace World.Terrain
             {
                 if (!m_Disposed)
                 {
-                    m_Scheduler.UpdateSemaphoreAndCount();
+                    m_Scheduler.ReleaseToken();
                     m_Disposed = true;
                 }
             }

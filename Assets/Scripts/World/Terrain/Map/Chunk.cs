@@ -1,20 +1,15 @@
 #region
 
-using System;
-using System.Diagnostics;
-using Cysharp.Threading.Tasks;
-using Setting;
 using UnityEngine;
-using World.Terrain.Strategy;
-using Debug = UnityEngine.Debug;
 
 #endregion
 
 namespace World.Terrain
 {
     /// <summary>
-    ///     Chunk类 - 重构后遵循依赖倒置原则(DIP)
-    ///     依赖于抽象接口IChunkGenerationStrategy而非具体实现
+    ///     Chunk类 - 地形块的视图表示
+    ///     职责：管理地形块的GameObject、渲染组件、可见性和边界检测
+    ///     不关心数据如何生成，只负责展示和可见性管理
     /// </summary>
     public class Chunk
     {
@@ -33,32 +28,30 @@ namespace World.Terrain
 
         private readonly GameObject m_MeshObj;
         private readonly Vector2 m_CenterPos;
-        private Bounds m_Bounds;
+        private readonly Bounds m_Bounds;
         private readonly MeshFilter m_MeshFilter;
         private readonly MeshRenderer m_MeshRenderer;
-        private readonly IChunkGenerationStrategy m_Strategy; // 依赖抽象接口
 
-        // 性能分析相关
-        private readonly Stopwatch m_EndToEndStopwatch;
-        private readonly bool m_EnableProfiling;
+        /// <summary>
+        ///     Chunk坐标
+        /// </summary>
+        public Vector2 Coord { get; }
 
+        /// <summary>
+        ///     构造函数 - 只负责创建视图
+        /// </summary>
         public Chunk
         (
-            Vector2 coord,
-            int size,
-            Transform parent,
-            Material material,
-            IChunkGenerationStrategy strategy,
-            MapGenerationConfig mapConfig,
-            MeshGenerationConfig meshConfig,
-            bool enableProfiling = false
+            Vector2 coord, int size, Transform parent,
+            Material material
         )
         {
+            Coord = coord;
             m_CenterPos = coord * size;
             m_Bounds = new Bounds(m_CenterPos, Vector2.one * size);
             Vector3 positionV3 = new Vector3(m_CenterPos.x, 0, m_CenterPos.y);
 
-            m_MeshObj = new GameObject("Chunk|" + coord.x + "," + coord.y)
+            m_MeshObj = new GameObject($"Chunk|{coord.x},{coord.y}")
             {
                 transform =
                 {
@@ -71,74 +64,53 @@ namespace World.Terrain
             m_MeshRenderer = m_MeshObj.AddComponent<MeshRenderer>();
             m_MeshRenderer.material = material;
 
-            m_Strategy = strategy;
-            m_EnableProfiling = enableProfiling;
-
             SetVisible(false);
-
-            // 立即开始异步加载
-            LoadChunkAsync(mapConfig, meshConfig).Forget();
         }
-
-        #region 统一加载接口（策略模式）
 
         /// <summary>
-        ///     异步加载Chunk数据
+        ///     设置Chunk的网格和纹理数据（由外部加载器调用）
         /// </summary>
-        private async UniTaskVoid LoadChunkAsync(MapGenerationConfig mapConfig, MeshGenerationConfig meshConfig)
+        public void SetMeshData(Mesh mesh, Color[] colorMap)
         {
-            // 获取并发槽位（使用using模式自动释放）
-            using (await ChunkLoadScheduler.Instance.AcquireLoadSlotAsync())
-            {
-                try
-                {
-                    Stopwatch sw = m_EnableProfiling ? Stopwatch.StartNew() : null;
-
-                    // 使用策略生成地图数据
-                    var mapData = await m_Strategy.GenerateMapDataAsync(mapConfig);
-
-                    // 在主线程绘制纹理
-                    MapHelper.DrawTexture(m_MeshRenderer, mapData.ColorMap);
-
-                    // 使用策略生成网格数据
-                    var meshData = await m_Strategy.GenerateMeshDataAsync(mapData, meshConfig);
-
-                    // 在主线程应用网格
-                    var mesh = meshData.ToMesh();
-                    m_MeshFilter.mesh = mesh;
-
-                    if (m_EnableProfiling && sw != null)
-                    {
-                        sw.Stop();
-                        PLog.LogTiming(m_Strategy.StrategyName, "Chunk端到端", sw.ElapsedMilliseconds);
-                    }
-                }
-                catch (Exception e)
-                {
-                    Debug.LogError($"加载Chunk失败 [{m_Strategy.StrategyName}]: {e.Message}\n{e.StackTrace}");
-                }
-            }
+            m_MeshFilter.mesh = mesh;
+            MapHelper.DrawTexture(m_MeshRenderer, colorMap);
         }
 
-        #endregion
-
-        public void ChunkUpdate(float visibleRadius, Vector3 playerPosition)
+        /// <summary>
+        ///     更新Chunk的可见性（基于距离）
+        /// </summary>
+        public void UpdateVisibility(float visibleRadius, Vector3 playerPosition)
         {
             float viewerDstFromNearestEdge = Mathf.Sqrt(m_Bounds.SqrDistance(playerPosition));
-
             bool visible = viewerDstFromNearestEdge <= visibleRadius;
-
             SetVisible(visible);
         }
 
+        /// <summary>
+        ///     设置可见性
+        /// </summary>
         public void SetVisible(bool visible)
         {
             m_MeshObj.SetActive(visible);
         }
 
+        /// <summary>
+        ///     获取可见性状态
+        /// </summary>
         public bool IsVisible()
         {
             return m_MeshObj.activeSelf;
+        }
+
+        /// <summary>
+        ///     销毁Chunk的GameObject
+        /// </summary>
+        public void Destroy()
+        {
+            if (m_MeshObj != null)
+            {
+                Object.Destroy(m_MeshObj);
+            }
         }
     }
 }

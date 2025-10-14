@@ -1,9 +1,6 @@
 #region
 
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using Cysharp.Threading.Tasks;
 using Setting;
 using Sirenix.OdinInspector;
 using Tools.Attribute;
@@ -166,7 +163,7 @@ namespace World.Terrain
                 Debug.LogError("请添加MeshFilter");
             }
 
-            var mapData = CalculateMapData();
+            var mapData = CalculateMapDataInEditor();
 
             MapHelper.DrawTexture(meshRenderer, mapData.ColorMap);
             if (DrawMode == EDrawMode.Height)
@@ -188,57 +185,40 @@ namespace World.Terrain
             return Color.black;
         }
 
-        #endregion
-
-
-        #region UniTask实现多线程
-
-        /// <summary>
-        ///     使用UniTask异步生成地图数据
-        /// </summary>
-        public async UniTask<MapData> RequestMapDataAsync()
+        public MapData CalculateMapDataInEditor()
         {
-            Stopwatch sw = null;
-            if (PerformanceHub.Instance.EnablePerformanceLog)
+            var noises = PerlinNoise.GetNoiseMap(MapChunkSize, MapChunkSize, Scale, Seed, LevelCount, AmplitudePower,
+                FrequencyPower,
+                Offset);
+
+            var colors = new Color[MapChunkSize * MapChunkSize];
+            if (DrawMode == EDrawMode.Color || DrawMode == EDrawMode.Height)
             {
-                sw = Stopwatch.StartNew();
+                for (var h = 0; h < MapChunkSize; h++)
+                {
+                    for (var w = 0; w < MapChunkSize; w++)
+                    {
+                        var terrainHeight = noises[w, h];
+                        colors[w + MapChunkSize * h] = SelectColor(terrainHeight, TerrainDatas);
+                    }
+                }
+            }
+            else if (DrawMode == EDrawMode.Noise)
+            {
+                for (var h = 0; h < MapChunkSize; h++)
+                {
+                    for (var w = 0; w < MapChunkSize; w++)
+                    {
+                        colors[w + MapChunkSize * h] = Color.Lerp(Color.black, Color.white, noises[w, h]);
+                    }
+                }
             }
 
-            // 使用UniTask.RunOnThreadPool在后台线程池执行计算密集型任务
-            var mapData = await UniTask.RunOnThreadPool(CalculateMapData);
-
-            if (PerformanceHub.Instance.EnablePerformanceLog && sw != null)
+            return new MapData
             {
-                sw.Stop();
-                PLog.LogTiming("UniTask", "MapData计算", sw.ElapsedMilliseconds);
-            }
-
-            return mapData;
-        }
-
-
-        /// <summary>
-        ///     使用UniTask异步生成网格数据
-        /// </summary>
-        public async UniTask<MeshData> RequestMeshDataAsync(MapData data)
-        {
-            Stopwatch sw = null;
-            if (PerformanceHub.Instance.EnablePerformanceLog)
-            {
-                sw = Stopwatch.StartNew();
-            }
-
-            // MapDrawer.GenerateMesh内部会复制AnimationCurve，所以这里直接传递即可
-            var meshData = await UniTask.RunOnThreadPool(() =>
-                MapHelper.GenerateMesh(data.NoiseMap, HeightCurve, HeightCtrl, LODLevel));
-
-            if (PerformanceHub.Instance.EnablePerformanceLog && sw != null)
-            {
-                sw.Stop();
-                PLog.LogTiming("UniTask", "MeshData计算", sw.ElapsedMilliseconds);
-            }
-
-            return meshData;
+                ColorMap = colors,
+                NoiseMap = noises,
+            };
         }
 
         #endregion
@@ -284,46 +264,6 @@ namespace World.Terrain
         {
             return ChunkGenerationStrategyFactory.Create(GenerationStrategy,
                 PerformanceHub.Instance.EnablePerformanceLog);
-        }
-
-        #endregion
-
-        #region 向后兼容接口
-
-        public MapData CalculateMapData()
-        {
-            var noises = PerlinNoise.GetNoiseMap(MapChunkSize, MapChunkSize, Scale, Seed, LevelCount, AmplitudePower,
-                FrequencyPower,
-                Offset);
-
-            var colors = new Color[MapChunkSize * MapChunkSize];
-            if (DrawMode == EDrawMode.Color || DrawMode == EDrawMode.Height)
-            {
-                for (var h = 0; h < MapChunkSize; h++)
-                {
-                    for (var w = 0; w < MapChunkSize; w++)
-                    {
-                        var terrainHeight = noises[w, h];
-                        colors[w + MapChunkSize * h] = SelectColor(terrainHeight, TerrainDatas);
-                    }
-                }
-            }
-            else if (DrawMode == EDrawMode.Noise)
-            {
-                for (var h = 0; h < MapChunkSize; h++)
-                {
-                    for (var w = 0; w < MapChunkSize; w++)
-                    {
-                        colors[w + MapChunkSize * h] = Color.Lerp(Color.black, Color.white, noises[w, h]);
-                    }
-                }
-            }
-
-            return new MapData
-            {
-                ColorMap = colors,
-                NoiseMap = noises,
-            };
         }
 
         #endregion
