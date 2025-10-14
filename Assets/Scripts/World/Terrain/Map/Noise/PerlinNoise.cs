@@ -64,8 +64,8 @@ namespace World.Terrain
                     {
                         //当 scale 增大时，w/scale 和 h/scale 的值会变小，更接近（0，0），即纹理左下角
                         //-half之后，还是逼近（0，0），区别是（0，0）此时不在左下角，而是在纹理中心了
-                        var sampleW = (w - halfWidth + seedOffsets[i].x) / scale * frequency;
-                        var sampleH = (h - halfHeight + seedOffsets[i].y) / scale * frequency;
+                        var sampleW = (w - halfWidth) / scale * frequency + seedOffsets[i].x * frequency;
+                        var sampleH = (h - halfHeight) / scale * frequency + seedOffsets[i].y * frequency;
 
                         //var currentNoise = Mathf.PerlinNoise(sampleW, sampleH) * 2f - 1f;
                         var currentNoise = Mathf.PerlinNoise(sampleW, sampleH);
