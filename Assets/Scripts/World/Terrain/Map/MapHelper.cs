@@ -49,6 +49,19 @@ namespace World.Terrain
             // render.transform.localScale = new Vector3(texture.width, 1, texture.height);
         }
 
+        public static void DrawTextureInEditor(Renderer render, Color[] colors)
+        {
+            try
+            {
+                var texture = GenerateTexture(colors);
+                render.sharedMaterial.mainTexture = texture;
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+        }
+
         public static Texture2D GenerateTexture(Color[] colors)
         {
             var size = MapGenerator.MapChunkSize;
@@ -73,6 +86,11 @@ namespace World.Terrain
                 config.Width, config.Height, config.Scale, config.Seed,
                 config.LevelCount, config.AmplitudePower, config.FrequencyPower, config.SmoothCtrl, config.Offset);
 
+            if (MapGenerator.Instance.EnableFalloff)
+            {
+                noises = ApplyFalloff(noises);
+            }
+
             var colors = new Color[config.Width * config.Height];
 
             for (var h = 0; h < config.Height; h++)
@@ -88,6 +106,22 @@ namespace World.Terrain
                 $"Generated {colors.Length} colors, corner[0,0] noise={noises[0, 0]:F3}, color={colors[0]}");
 
             return new MapData { ColorMap = colors, HeightMap = noises };
+        }
+
+        public static float[,] ApplyFalloff(float[,] noises)
+        {
+            var size = MapGenerator.MapChunkSize;
+            var falloffMap = FalloffNoise.Falloff(size);
+
+            for (var h = 0; h < size; h++)
+            {
+                for (var w = 0; w < size; w++)
+                {
+                    noises[w, h] -= falloffMap[w, h];
+                }
+            }
+
+            return noises;
         }
 
         #endregion

@@ -24,7 +24,8 @@ namespace World.Terrain
     {
         Noise,
         Color,
-        Height
+        Height,
+        Falloff
     }
 
     [Serializable]
@@ -107,6 +108,23 @@ namespace World.Terrain
         [BoxGroup("高度设置")] [LabelText("高度曲线")] [ShowIf("DrawMode", EDrawMode.Height)] [OnValueChanged("OnValueChanged")]
         public AnimationCurve HeightCurve;
 
+
+        [BoxGroup("衰减设置")] [LabelText("是否开启")] [OnValueChanged("OnValueChanged")]
+        public bool EnableFalloff;
+
+        [BoxGroup("衰减设置")]
+        [LabelText("衰减控制")]
+        [ShowIf("@DrawMode == EDrawMode.Falloff || EnableFalloff")]
+        [Range(0, 5)]
+        [OnValueChanged("OnValueChanged")]
+        public float FalloffCtrl;
+
+        /*[BoxGroup("衰减设置")]
+        [LabelText("衰减曲线")]
+        [ShowIf("@DrawMode == EDrawMode.Falloff || EnableFalloff")]
+        [OnValueChanged("OnValueChanged")]
+        public AnimationCurve FallOffCurve;*/
+
         [BoxGroup("高度设置")] [LabelText("高度调整")] [ShowIf("DrawMode", EDrawMode.Height)] [OnValueChanged("OnValueChanged")]
         public float HeightCtrl;
 
@@ -167,7 +185,7 @@ namespace World.Terrain
 
             var mapData = CalculateMapDataInEditor();
 
-            MapHelper.DrawTexture(meshRenderer, mapData.ColorMap);
+            MapHelper.DrawTextureInEditor(meshRenderer, mapData.ColorMap);
             if (DrawMode == EDrawMode.Height)
             {
                 MapHelper.DrawMesh(filter, mapData.HeightMap, HeightCurve, HeightCtrl, LODLevel);
@@ -179,6 +197,11 @@ namespace World.Terrain
             var noises = PerlinNoise.GetNoiseMap(MapChunkSize, MapChunkSize, Scale, Seed, LevelCount, AmplitudePower,
                 FrequencyPower,
                 SmoothCtrl, Offset);
+
+            if (EnableFalloff)
+            {
+                MapHelper.ApplyFalloff(noises);
+            }
 
             var colors = new Color[MapChunkSize * MapChunkSize];
             if (DrawMode == EDrawMode.Color || DrawMode == EDrawMode.Height)
@@ -192,7 +215,8 @@ namespace World.Terrain
                     }
                 }
             }
-            else if (DrawMode == EDrawMode.Noise)
+
+            else if (DrawMode == EDrawMode.Noise || DrawMode == EDrawMode.Falloff)
             {
                 for (var h = 0; h < MapChunkSize; h++)
                 {
