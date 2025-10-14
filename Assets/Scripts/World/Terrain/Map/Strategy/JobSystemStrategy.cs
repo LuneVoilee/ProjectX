@@ -81,7 +81,7 @@ namespace World.Terrain.Strategy
             };
             var normalizeHandle = normalizeJob.Schedule(totalSize, 64);
 
-            // Job 4: 生成颜色（如果需要）
+            // Job 4: 生成颜色
             var colors = new NativeArray<float4>(totalSize, Allocator.TempJob);
             var terrainColors = new NativeArray<float4>(config.TerrainDatas.Length, Allocator.TempJob);
             var terrainHeights = new NativeArray<float>(config.TerrainDatas.Length, Allocator.TempJob);
@@ -134,15 +134,15 @@ namespace World.Terrain.Strategy
                 PLog.LogTiming(StrategyName, "MapData生成", sw.ElapsedMilliseconds);
             }
 
-            return new MapData { ColorMap = colorArray, NoiseMap = noiseArray };
+            return new MapData { ColorMap = colorArray, HeightMap = noiseArray };
         }
 
         public async UniTask<MeshData> GenerateMeshDataAsync(MapData mapData, MeshGenerationConfig config)
         {
             Stopwatch sw = m_EnableProfiling ? Stopwatch.StartNew() : null;
 
-            int width = mapData.NoiseMap.GetLength(0);
-            int height = mapData.NoiseMap.GetLength(1);
+            int width = mapData.HeightMap.GetLength(0);
+            int height = mapData.HeightMap.GetLength(1);
             int loopJumper = config.LODLevel == 0 ? 1 : config.LODLevel * 2;
             int countPerRow = (width - 1) / loopJumper + 1;
             int vertexCount = countPerRow * countPerRow;
@@ -154,7 +154,7 @@ namespace World.Terrain.Strategy
             {
                 for (int w = 0; w < width; w++)
                 {
-                    noiseMap[w + h * width] = mapData.NoiseMap[w, h];
+                    noiseMap[w + h * width] = mapData.HeightMap[w, h];
                 }
             }
 

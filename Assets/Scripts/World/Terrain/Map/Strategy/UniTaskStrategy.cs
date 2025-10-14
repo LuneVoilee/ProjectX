@@ -3,7 +3,6 @@
 using System.Diagnostics;
 using Cysharp.Threading.Tasks;
 using Setting;
-using UnityEngine;
 
 #endregion
 
@@ -29,24 +28,7 @@ namespace World.Terrain.Strategy
             Stopwatch sw = m_EnableProfiling ? Stopwatch.StartNew() : null;
 
             // 在线程池执行
-            var mapData = await UniTask.RunOnThreadPool(() =>
-            {
-                var noises = PerlinNoise.GetNoiseMap(
-                    config.Width, config.Height, config.Scale, config.Seed,
-                    config.LevelCount, config.AmplitudePower, config.FrequencyPower, config.Offset);
-
-                var colors = new Color[config.Width * config.Height];
-                for (var h = 0; h < config.Height; h++)
-                {
-                    for (var w = 0; w < config.Width; w++)
-                    {
-                        var terrainHeight = noises[w, h];
-                        colors[w + config.Width * h] = SelectColor(terrainHeight, config.TerrainDatas);
-                    }
-                }
-
-                return new MapData { ColorMap = colors, NoiseMap = noises };
-            });
+            var mapData = await UniTask.RunOnThreadPool(() => MapHelper.GenerateMapData(config));
 
             if (m_EnableProfiling)
             {
@@ -57,12 +39,13 @@ namespace World.Terrain.Strategy
             return mapData;
         }
 
+
         public async UniTask<MeshData> GenerateMeshDataAsync(MapData mapData, MeshGenerationConfig config)
         {
             Stopwatch sw = m_EnableProfiling ? Stopwatch.StartNew() : null;
 
             var meshData = await UniTask.RunOnThreadPool(() =>
-                MapHelper.GenerateMesh(mapData.NoiseMap, config.HeightCurve, config.HeightCtrl, config.LODLevel));
+                MapHelper.GenerateMesh(mapData.HeightMap, config.HeightCurve, config.HeightCtrl, config.LODLevel));
 
             if (m_EnableProfiling)
             {
@@ -71,19 +54,6 @@ namespace World.Terrain.Strategy
             }
 
             return meshData;
-        }
-
-        private Color SelectColor(float terrainHeight, TerrainData[] terrainDatas)
-        {
-            foreach (var terrain in terrainDatas)
-            {
-                if (terrainHeight <= terrain.MaxHeight)
-                {
-                    return terrain.Color;
-                }
-            }
-
-            return Color.black;
         }
 
         public void Dispose()

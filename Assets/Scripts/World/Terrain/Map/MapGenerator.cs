@@ -1,7 +1,6 @@
 #region
 
 using System;
-using Setting;
 using Sirenix.OdinInspector;
 using Tools.Attribute;
 using Tools.Extensions;
@@ -38,7 +37,7 @@ namespace World.Terrain
     public struct MapData
     {
         public Color[] ColorMap;
-        public float[,] NoiseMap;
+        public float[,] HeightMap;
     }
 
     public class MapGenerator : SerializedMonoBehaviour
@@ -86,6 +85,9 @@ namespace World.Terrain
 
         [BoxGroup("噪声设置")] [LabelText("种子参数")] [OnValueChanged("OnValueChanged")]
         public int Seed;
+
+        [BoxGroup("噪声设置")] [LabelText("噪声分布平滑度")] [Range(1, 2)] [OnValueChanged("OnValueChanged")]
+        public float SmoothCtrl;
 
         [BoxGroup("噪声设置")] [LabelText("偏移")] [OnValueChanged("OnValueChanged")]
         public Vector2 Offset;
@@ -168,28 +170,15 @@ namespace World.Terrain
             MapHelper.DrawTexture(meshRenderer, mapData.ColorMap);
             if (DrawMode == EDrawMode.Height)
             {
-                MapHelper.DrawMesh(filter, mapData.NoiseMap, HeightCurve, HeightCtrl, LODLevel);
+                MapHelper.DrawMesh(filter, mapData.HeightMap, HeightCurve, HeightCtrl, LODLevel);
             }
-        }
-
-        private Color SelectColor(float terrainHeight, TerrainData[] terrainDatas)
-        {
-            foreach (var terrain in terrainDatas)
-            {
-                if (terrainHeight <= terrain.MaxHeight)
-                {
-                    return terrain.Color;
-                }
-            }
-
-            return Color.black;
         }
 
         public MapData CalculateMapDataInEditor()
         {
             var noises = PerlinNoise.GetNoiseMap(MapChunkSize, MapChunkSize, Scale, Seed, LevelCount, AmplitudePower,
                 FrequencyPower,
-                Offset);
+                SmoothCtrl, Offset);
 
             var colors = new Color[MapChunkSize * MapChunkSize];
             if (DrawMode == EDrawMode.Color || DrawMode == EDrawMode.Height)
@@ -199,7 +188,7 @@ namespace World.Terrain
                     for (var w = 0; w < MapChunkSize; w++)
                     {
                         var terrainHeight = noises[w, h];
-                        colors[w + MapChunkSize * h] = SelectColor(terrainHeight, TerrainDatas);
+                        colors[w + MapChunkSize * h] = MapHelper.SelectColor(terrainHeight, TerrainDatas);
                     }
                 }
             }
@@ -217,7 +206,7 @@ namespace World.Terrain
             return new MapData
             {
                 ColorMap = colors,
-                NoiseMap = noises,
+                HeightMap = noises,
             };
         }
 
@@ -239,6 +228,7 @@ namespace World.Terrain
                 LevelCount = LevelCount,
                 AmplitudePower = AmplitudePower,
                 FrequencyPower = FrequencyPower,
+                SmoothCtrl = SmoothCtrl,
                 Offset = Offset,
                 TerrainDatas = TerrainDatas
             };
@@ -262,8 +252,7 @@ namespace World.Terrain
         /// </summary>
         public IChunkGenerationStrategy CreateStrategy()
         {
-            return ChunkGenerationStrategyFactory.Create(GenerationStrategy,
-                PerformanceHub.Instance.EnablePerformanceLog);
+            return ChunkGenerationStrategyFactory.Create(GenerationStrategy);
         }
 
         #endregion

@@ -62,6 +62,7 @@ namespace World.Terrain
             {
                 chunk.Destroy();
             }
+
             m_TerrainChunkDict.Clear();
         }
 
@@ -72,7 +73,7 @@ namespace World.Terrain
         }
 
         /// <summary>
-        /// 更新可见的Chunk集合
+        ///     更新可见的Chunk集合
         /// </summary>
         void UpdateVisibleChunks()
         {
@@ -81,6 +82,7 @@ namespace World.Terrain
             {
                 m_VisibleChunksLastFrame[i].SetVisible(false);
             }
+
             m_VisibleChunksLastFrame.Clear();
 
             // 计算玩家当前所在的Chunk坐标
@@ -113,7 +115,7 @@ namespace World.Terrain
         }
 
         /// <summary>
-        /// 创建并异步加载Chunk
+        ///     创建并异步加载Chunk
         /// </summary>
         private void CreateAndLoadChunk(Vector2 chunkCoord)
         {
@@ -126,7 +128,7 @@ namespace World.Terrain
         }
 
         /// <summary>
-        /// 异步加载Chunk数据
+        ///     加载Chunk数据
         /// </summary>
         private async UniTaskVoid LoadChunkAsync(Chunk chunk, Vector2 chunkCoord)
         {
@@ -137,12 +139,14 @@ namespace World.Terrain
                 {
                     Stopwatch sw = m_EnableProfiling ? Stopwatch.StartNew() : null;
 
-                    // 计算该Chunk的地图配置（调整偏移）
-                    var config = m_MapConfig;
-                    config.Offset += chunkCoord * m_ChunkSize;
+                    // 为每个Chunk创建独立的配置副本，避免并发加载时共享m_MapConfig导致Offset错乱
+                    var chunkMapConfig = m_MapConfig.DeepClone();
+                    PLog.Log("TerrainManager", $"Chunk{chunkCoord}: Before Offset={chunkMapConfig.Offset}, m_MapConfig.Offset={m_MapConfig.Offset}");
+                    chunkMapConfig.Offset += chunkCoord * m_ChunkSize;
+                    PLog.Log("TerrainManager", $"Chunk{chunkCoord}: After Offset={chunkMapConfig.Offset}, chunkCoord={chunkCoord}, m_ChunkSize={m_ChunkSize}");
 
                     // 使用策略生成地图数据
-                    var mapData = await m_CurrentStrategy.GenerateMapDataAsync(config);
+                    var mapData = await m_CurrentStrategy.GenerateMapDataAsync(chunkMapConfig);
 
                     // 使用策略生成网格数据
                     var meshData = await m_CurrentStrategy.GenerateMeshDataAsync(mapData, m_MeshConfig);
@@ -150,6 +154,7 @@ namespace World.Terrain
                     // 在主线程应用网格和纹理
                     var mesh = meshData.ToMesh();
                     chunk.SetMeshData(mesh, mapData.ColorMap);
+
 
                     if (m_EnableProfiling && sw != null)
                     {
@@ -159,7 +164,8 @@ namespace World.Terrain
                 }
                 catch (Exception e)
                 {
-                    Debug.LogError($"加载Chunk失败 [{chunkCoord}] [{m_CurrentStrategy.StrategyName}]: {e.Message}\n{e.StackTrace}");
+                    Debug.LogError(
+                        $"加载Chunk失败 [{chunkCoord}] [{m_CurrentStrategy.StrategyName}]: {e.Message}\n{e.StackTrace}");
                 }
             }
         }

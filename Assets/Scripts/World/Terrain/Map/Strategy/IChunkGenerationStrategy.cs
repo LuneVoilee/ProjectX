@@ -2,6 +2,7 @@
 
 using System;
 using Cysharp.Threading.Tasks;
+using UnityEngine;
 
 #endregion
 
@@ -41,17 +42,76 @@ namespace World.Terrain.Strategy
         public int LevelCount;
         public float AmplitudePower;
         public float FrequencyPower;
-        public UnityEngine.Vector2 Offset;
+        public float SmoothCtrl;
+        public Vector2 Offset;
         public TerrainData[] TerrainDatas;
+
+        public MapGenerationConfig(MapGenerationConfig mapConfig)
+        {
+            // 值类型直接拷贝
+            Width = mapConfig.Width;
+            Height = mapConfig.Height;
+            Scale = mapConfig.Scale;
+            Seed = mapConfig.Seed;
+            LevelCount = mapConfig.LevelCount;
+            AmplitudePower = mapConfig.AmplitudePower;
+            FrequencyPower = mapConfig.FrequencyPower;
+            SmoothCtrl = mapConfig.SmoothCtrl;
+            Offset = mapConfig.Offset;
+
+            // 数组深拷贝
+            if (mapConfig.TerrainDatas != null)
+            {
+                TerrainDatas = new TerrainData[mapConfig.TerrainDatas.Length];
+                for (int i = 0; i < mapConfig.TerrainDatas.Length; i++)
+                {
+                    TerrainDatas[i] = mapConfig.TerrainDatas[i];
+                }
+            }
+            else
+            {
+                TerrainDatas = null;
+            }
+        }
+
+        public MapGenerationConfig DeepClone()
+        {
+            return new MapGenerationConfig(this);
+        }
     }
 
     /// <summary>
-    ///     网格生成配置 (单一职责原则 - SRP)
+    ///     网格生成配置
     /// </summary>
     public struct MeshGenerationConfig
     {
-        public UnityEngine.AnimationCurve HeightCurve;
+        public AnimationCurve HeightCurve;
         public float HeightCtrl;
         public int LODLevel;
+
+        public MeshGenerationConfig(MeshGenerationConfig other)
+        {
+            HeightCtrl = other.HeightCtrl;
+            LODLevel = other.LODLevel;
+
+            if (other.HeightCurve != null)
+            {
+                HeightCurve = new AnimationCurve(other.HeightCurve.keys)
+                {
+                    preWrapMode = other.HeightCurve.preWrapMode,
+                    postWrapMode = other.HeightCurve.postWrapMode
+                };
+            }
+            else
+            {
+                HeightCurve = null;
+            }
+        }
+
+        // 线程安全的深拷贝方法
+        public MeshGenerationConfig DeepClone()
+        {
+            return new MeshGenerationConfig(this);
+        }
     }
 }

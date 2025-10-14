@@ -17,6 +17,7 @@ namespace World.Terrain
             int levelCount,
             float amplitudePower,
             float frequencyPower,
+            float smoothCtrl,
             Vector2 offset
         )
         {
@@ -68,6 +69,7 @@ namespace World.Terrain
 
                         //var currentNoise = Mathf.PerlinNoise(sampleW, sampleH) * 2f - 1f;
                         var currentNoise = Mathf.PerlinNoise(sampleW, sampleH);
+
                         noiseValue += currentNoise * amplitude;
 
                         frequency *= frequencyPower;
@@ -78,7 +80,15 @@ namespace World.Terrain
                     //minVal = Mathf.Min(minVal, noiseValue);
 
                     //归一化到0-1
-                    noises[w, h] = noiseValue / maxPossibleHeight;
+                    var normalized = noiseValue / maxPossibleHeight;
+
+                    // 公式：(x - 0.5) * contrast + 0.5
+                    //效果：低于0.5的变得更小，高于0.5的变大
+                    //目的：柏林噪声符合正态分布，这样可以让噪声更均匀地分布在[0,1]区间上
+                    normalized = (normalized - 0.5f) * smoothCtrl + 0.5f;
+                    normalized = Mathf.Clamp01(normalized);
+
+                    noises[w, h] = normalized;
                 }
             }
 

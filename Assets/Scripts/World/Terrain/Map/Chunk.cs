@@ -1,5 +1,6 @@
 #region
 
+using Setting;
 using UnityEngine;
 
 #endregion
@@ -72,6 +73,9 @@ namespace World.Terrain
         /// </summary>
         public void SetMeshData(Mesh mesh, Color[] colorMap)
         {
+            PLog.Log("Chunk",
+                $"SetMeshData Chunk{Coord}: mesh.vertexCount={mesh.vertexCount}, colorMap.Length={colorMap.Length}, colorMap[0]={colorMap[0]}");
+
             m_MeshFilter.mesh = mesh;
             MapHelper.DrawTexture(m_MeshRenderer, colorMap);
         }
