@@ -141,9 +141,7 @@ namespace World.Terrain
 
                     // 为每个Chunk创建独立的配置副本，避免并发加载时共享m_MapConfig导致Offset错乱
                     var chunkMapConfig = m_MapConfig.DeepClone();
-                    PLog.Log("TerrainManager", $"Chunk{chunkCoord}: Before Offset={chunkMapConfig.Offset}, m_MapConfig.Offset={m_MapConfig.Offset}");
                     chunkMapConfig.Offset += chunkCoord * m_ChunkSize;
-                    PLog.Log("TerrainManager", $"Chunk{chunkCoord}: After Offset={chunkMapConfig.Offset}, chunkCoord={chunkCoord}, m_ChunkSize={m_ChunkSize}");
 
                     // 使用策略生成地图数据
                     var mapData = await m_CurrentStrategy.GenerateMapDataAsync(chunkMapConfig);

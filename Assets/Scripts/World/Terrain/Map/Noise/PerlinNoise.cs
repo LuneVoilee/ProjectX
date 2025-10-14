@@ -31,8 +31,8 @@ namespace World.Terrain
 
             for (var i = 0; i < levelCount; i++)
             {
-                seedOffsets[i] = new Vector2(seedRandom.Next(-100000, 100000) + offset.x,
-                    seedRandom.Next(-100000, 100000) + offset.y);
+                seedOffsets[i] = new Vector2(seedRandom.Next(-100000, 100000),
+                    seedRandom.Next(-100000, 100000));
             }
 
             var noises = new float[width, height];
@@ -62,12 +62,11 @@ namespace World.Terrain
 
                     for (var i = 0; i < levelCount; i++)
                     {
-                        //当 scale 增大时，w/scale 和 h/scale 的值会变小，更接近（0，0），即纹理左下角
-                        //-half之后，还是逼近（0，0），区别是（0，0）此时不在左下角，而是在纹理中心了
-                        var sampleW = (w - halfWidth) / scale * frequency + seedOffsets[i].x * frequency;
-                        var sampleH = (h - halfHeight) / scale * frequency + seedOffsets[i].y * frequency;
+                        // offset 在坐标空间应用（受scale影响），seedOffsets 在噪声空间应用（不受scale影响）
+                        // 这样既能保证 scale 正确工作，又能保证不同 chunk 之间无缝衔接
+                        var sampleW = (w - halfWidth + offset.x) / scale * frequency + seedOffsets[i].x * frequency;
+                        var sampleH = (h - halfHeight + offset.y) / scale * frequency + seedOffsets[i].y * frequency;
 
-                        //var currentNoise = Mathf.PerlinNoise(sampleW, sampleH) * 2f - 1f;
                         var currentNoise = Mathf.PerlinNoise(sampleW, sampleH);
 
                         noiseValue += currentNoise * amplitude;
