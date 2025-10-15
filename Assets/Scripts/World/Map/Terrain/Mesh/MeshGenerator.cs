@@ -5,7 +5,7 @@ using UnityEngine;
 
 #endregion
 
-namespace World.Terrain
+namespace World.Map
 {
     public static class MeshGenerator
     {
@@ -20,8 +20,13 @@ namespace World.Terrain
             var width = noises.GetLength(0);
             var height = noises.GetLength(1);
 
-            var topLeftW = (width - 1) / -2f;
-            var topLeftH = (height - 1) / 2f;
+            // 裙边偏移：数据包含裙边，但mesh顶点位置需要对应到实际的chunk区域
+            // width/height 现在是 MapChunkSize+2 (例如 243)
+            // 实际mesh应该覆盖的范围是 MapChunkSize (例如 241)
+            var meshSize = width - 2; // 去掉裙边后的实际尺寸
+
+            var topLeftW = (meshSize - 1) / -2f;
+            var topLeftH = (meshSize - 1) / 2f;
 
             var LoopJumper = lodLevel == 0 ? 1 : lodLevel * 2;
             var CountPerRow = (width - 1) / LoopJumper + 1;
@@ -54,7 +59,10 @@ namespace World.Terrain
                     var curHeight = heightCurve.Evaluate(noises[w, h]) * heightCtrl;
                     var curIndex = vertexIndex;
 
-                    meshData.Vertices[curIndex] = new Vector3(w + topLeftW, curHeight, h - topLeftH);
+                    // 顶点位置：减去1以补偿裙边偏移，使mesh顶点对齐到正确的世界坐标
+                    // 裙边数据从索引0开始，对应世界坐标 topLeftW-1
+                    // 实际chunk数据从索引1开始，对应世界坐标 topLeftW
+                    meshData.Vertices[curIndex] = new Vector3(w - 1 + topLeftW, curHeight, h - 1 - topLeftH);
                     meshData.UVs[curIndex] = new Vector2(w / (float)width, h / (float)height);
 
                     if (w < width - 1 && h < height - 1)

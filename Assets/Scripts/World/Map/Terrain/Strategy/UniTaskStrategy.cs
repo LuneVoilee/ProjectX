@@ -6,7 +6,7 @@ using Setting;
 
 #endregion
 
-namespace World.Terrain.Strategy
+namespace World.Map
 {
     /// <summary>
     ///     UniTask多线程策略

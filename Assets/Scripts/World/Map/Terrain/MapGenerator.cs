@@ -2,15 +2,15 @@
 
 using System;
 using Sirenix.OdinInspector;
+using TerrainData;
 using Tools.Attribute;
 using Tools.Extensions;
 using UnityEngine;
-using World.Terrain.Strategy;
 using Debug = UnityEngine.Debug;
 
 #endregion
 
-namespace World.Terrain
+namespace World.Map
 {
     [Serializable]
     public enum ETerrainType
@@ -37,7 +37,6 @@ namespace World.Terrain
 
     public struct MapData
     {
-        public Color[] ColorMap;
         public float[,] HeightMap;
     }
 
@@ -71,6 +70,8 @@ namespace World.Terrain
         public EDrawMode DrawMode;
 
         public const int MapChunkSize = 241;
+        [BoxGroup("世界设置")] [LabelText("地图宽度")] public int MapWidth;
+        [BoxGroup("世界设置")] [LabelText("地图高度")] public int MapHeight;
 
         [BoxGroup("噪声设置")] [LabelText("缩放")] [AutoMin(0)] [OnValueChanged("OnValueChanged")]
         public float Scale;
@@ -97,6 +98,15 @@ namespace World.Terrain
 
         [BoxGroup("颜色设置")] [ShowIf("ShowTerrainDatas")] [OnValueChanged("OnValueChanged")]
         public TerrainData[] TerrainDatas = { };
+
+        [BoxGroup("Shader设置")] [LabelText("最小高度")]
+        private float MinHeight;
+
+        [BoxGroup("Shader设置")] [LabelText("最大高度")]
+        private float MaxHeight;
+
+        [BoxGroup("Shader设置")] [LabelText("材质")]
+        private Material Material;
 
         [BoxGroup("细节设置")]
         [LabelText("LOD等级")]
@@ -185,7 +195,6 @@ namespace World.Terrain
 
             var mapData = CalculateMapDataInEditor();
 
-            MapHelper.DrawTextureInEditor(meshRenderer, mapData.ColorMap);
             if (DrawMode == EDrawMode.Height)
             {
                 MapHelper.DrawMesh(filter, mapData.HeightMap, HeightCurve, HeightCtrl, LODLevel);
@@ -203,33 +212,10 @@ namespace World.Terrain
                 MapHelper.ApplyFalloff(noises);
             }
 
-            var colors = new Color[MapChunkSize * MapChunkSize];
-            if (DrawMode == EDrawMode.Color || DrawMode == EDrawMode.Height)
-            {
-                for (var h = 0; h < MapChunkSize; h++)
-                {
-                    for (var w = 0; w < MapChunkSize; w++)
-                    {
-                        var terrainHeight = noises[w, h];
-                        colors[w + MapChunkSize * h] = MapHelper.SelectColor(terrainHeight, TerrainDatas);
-                    }
-                }
-            }
-
-            else if (DrawMode == EDrawMode.Noise || DrawMode == EDrawMode.Falloff)
-            {
-                for (var h = 0; h < MapChunkSize; h++)
-                {
-                    for (var w = 0; w < MapChunkSize; w++)
-                    {
-                        colors[w + MapChunkSize * h] = Color.Lerp(Color.black, Color.white, noises[w, h]);
-                    }
-                }
-            }
+            SetShaderParameters();
 
             return new MapData
             {
-                ColorMap = colors,
                 HeightMap = noises,
             };
         }
@@ -245,8 +231,9 @@ namespace World.Terrain
         {
             return new MapGenerationConfig
             {
-                Width = MapChunkSize,
-                Height = MapChunkSize,
+                // 添加裙边：每边+1顶点，总共+2
+                Width = MapChunkSize + 2,
+                Height = MapChunkSize + 2,
                 Scale = Scale,
                 Seed = Seed,
                 LevelCount = LevelCount,
@@ -280,5 +267,38 @@ namespace World.Terrain
         }
 
         #endregion
+
+        public void SetShaderParameters()
+        {
+            Material.SetFloat("minHeight", MinHeight);
+            Material.SetFloat("maxHeight", MaxHeight);
+
+            // 设置地形层数据到Shader
+            int layerCount = Mathf.Min(TerrainDatas.Length, 8); // Shader中maxLayerCount=8
+            Material.SetInt("layerCount", layerCount);
+
+            // 准备数组数据
+            Vector4[] baseColours = new Vector4[8];
+            float[] baseStartHeights = new float[8];
+            float[] baseBlends = new float[8];
+            float[] baseColourStrength = new float[8];
+            float[] baseTextureScales = new float[8];
+
+            for (int i = 0; i < layerCount; i++)
+            {
+                Color c = TerrainDatas[i].Color;
+                baseColours[i] = new Vector4(c.r, c.g, c.b, c.a);
+                baseStartHeights[i] = TerrainDatas[i].MaxHeight;
+                baseBlends[i] = 0.1f; // 默认混合值，可以后续添加到TerrainData中
+                baseColourStrength[i] = 1.0f; // 默认纯色强度，可以后续添加到TerrainData中
+                baseTextureScales[i] = 1.0f; // 默认纹理缩放，可以后续添加到TerrainData中
+            }
+
+            Material.SetVectorArray("baseColours", baseColours);
+            Material.SetFloatArray("baseStartHeights", baseStartHeights);
+            Material.SetFloatArray("baseBlends", baseBlends);
+            Material.SetFloatArray("baseColourStrength", baseColourStrength);
+            Material.SetFloatArray("baseTextureScales", baseTextureScales);
+        }
     }
 }

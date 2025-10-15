@@ -6,12 +6,11 @@ using System.Diagnostics;
 using Cysharp.Threading.Tasks;
 using Setting;
 using UnityEngine;
-using World.Terrain.Strategy;
 using Debug = UnityEngine.Debug;
 
 #endregion
 
-namespace World.Terrain
+namespace World.Map
 {
     /// <summary>
     ///     地形管理器 - 负责管理视距范围内的地形块
@@ -50,6 +49,23 @@ namespace World.Terrain
             m_MapConfig = MapGenerator.Instance.GetMapGenerationConfig();
             m_MeshConfig = MapGenerator.Instance.GetMeshGenerationConfig();
             m_EnableProfiling = PerformanceHub.Instance.EnablePerformanceLog;
+
+            CreateChunks();
+        }
+
+        private void CreateChunks()
+        {
+            var centerChunkCoord = PlayerPosition / m_ChunkSize;
+            var halfWidth = (MapGenerator.Instance.MapWidth + 1) / 2;
+            var halfHeight = (MapGenerator.Instance.MapHeight + 1) / 2;
+            for (var h = -halfHeight; h <= MapGenerator.Instance.MapWidth - halfHeight; h++)
+            {
+                for (var w = -halfWidth; w <= MapGenerator.Instance.MapHeight - halfWidth; w++)
+                {
+                    var chunkCoord = centerChunkCoord - new Vector2(w, h);
+                    CreateAndLoadChunk(chunkCoord);
+                }
+            }
         }
 
         void OnDestroy()
@@ -77,38 +93,41 @@ namespace World.Terrain
         /// </summary>
         void UpdateVisibleChunks()
         {
-            // 隐藏上一帧可见的Chunk
-            for (int i = 0; i < m_VisibleChunksLastFrame.Count; i++)
+            if (false)
             {
-                m_VisibleChunksLastFrame[i].SetVisible(false);
-            }
-
-            m_VisibleChunksLastFrame.Clear();
-
-            // 计算玩家当前所在的Chunk坐标
-            int curChunkCoordX = Mathf.RoundToInt(PlayerPosition.x / m_ChunkSize);
-            int curChunkCoordY = Mathf.RoundToInt(PlayerPosition.y / m_ChunkSize);
-
-            // 遍历视距范围内的所有Chunk坐标
-            for (int yOffset = -m_NumOfVisibleChunk; yOffset <= m_NumOfVisibleChunk; yOffset++)
-            {
-                for (int xOffset = -m_NumOfVisibleChunk; xOffset <= m_NumOfVisibleChunk; xOffset++)
+                // 隐藏上一帧可见的Chunk
+                for (int i = 0; i < m_VisibleChunksLastFrame.Count; i++)
                 {
-                    Vector2 chunkCoord = new Vector2(curChunkCoordX + xOffset, curChunkCoordY + yOffset);
+                    m_VisibleChunksLastFrame[i].SetVisible(false);
+                }
 
-                    if (m_TerrainChunkDict.TryGetValue(chunkCoord, out var chunk))
+                m_VisibleChunksLastFrame.Clear();
+
+                // 计算玩家当前所在的Chunk坐标
+                int curChunkCoordX = Mathf.RoundToInt(PlayerPosition.x / m_ChunkSize);
+                int curChunkCoordY = Mathf.RoundToInt(PlayerPosition.y / m_ChunkSize);
+
+                // 遍历视距范围内的所有Chunk坐标
+                for (int yOffset = -m_NumOfVisibleChunk; yOffset <= m_NumOfVisibleChunk; yOffset++)
+                {
+                    for (int xOffset = -m_NumOfVisibleChunk; xOffset <= m_NumOfVisibleChunk; xOffset++)
                     {
-                        // 已存在的Chunk，更新可见性
-                        chunk.UpdateVisibility(VisibleRadius, PlayerPosition);
-                        if (chunk.IsVisible())
+                        Vector2 chunkCoord = new Vector2(curChunkCoordX + xOffset, curChunkCoordY + yOffset);
+
+                        if (m_TerrainChunkDict.TryGetValue(chunkCoord, out var chunk))
                         {
-                            m_VisibleChunksLastFrame.Add(chunk);
+                            // 已存在的Chunk，更新可见性
+                            chunk.UpdateVisibility(VisibleRadius, PlayerPosition);
+                            if (chunk.IsVisible())
+                            {
+                                m_VisibleChunksLastFrame.Add(chunk);
+                            }
                         }
-                    }
-                    else
-                    {
-                        // 新Chunk，创建并加载
-                        CreateAndLoadChunk(chunkCoord);
+                        else
+                        {
+                            // 新Chunk，创建并加载
+                            CreateAndLoadChunk(chunkCoord);
+                        }
                     }
                 }
             }
@@ -151,7 +170,7 @@ namespace World.Terrain
 
                     // 在主线程应用网格和纹理
                     var mesh = meshData.ToMesh();
-                    chunk.SetMeshData(mesh, mapData.ColorMap);
+                    chunk.SetMeshData(mesh);
 
 
                     if (m_EnableProfiling && sw != null)

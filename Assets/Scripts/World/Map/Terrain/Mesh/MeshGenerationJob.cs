@@ -7,7 +7,7 @@ using Unity.Mathematics;
 
 #endregion
 
-namespace World.Terrain
+namespace World.Map
 {
     /// <summary>
     ///     使用Job System生成顶点数据
@@ -61,9 +61,9 @@ namespace World.Terrain
     [BurstCompile(CompileSynchronously = true)]
     public struct MeshTriangleJob : IJobParallelFor
     {
-        [WriteOnly]
-        [NativeDisableParallelForRestriction]
+        [WriteOnly] [NativeDisableParallelForRestriction]
         public NativeArray<int> Triangles;
+
         [ReadOnly] public int CountPerRow;
         [ReadOnly] public int Width;
         [ReadOnly] public int Height;

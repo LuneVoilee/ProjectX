@@ -1,10 +1,11 @@
 #region
 
 using System;
+using World.Map;
 
 #endregion
 
-namespace World.Terrain.Strategy
+namespace TerrainData
 {
     /// <summary>
     ///     Chunk生成策略工厂 (开闭原则 - OCP)

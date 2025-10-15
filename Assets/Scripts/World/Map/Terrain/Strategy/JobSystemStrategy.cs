@@ -11,7 +11,7 @@ using Random = System.Random;
 
 #endregion
 
-namespace World.Terrain.Strategy
+namespace World.Map
 {
     /// <summary>
     ///     Job System + Burst 策略
@@ -134,7 +134,7 @@ namespace World.Terrain.Strategy
                 PLog.LogTiming(StrategyName, "MapData生成", sw.ElapsedMilliseconds);
             }
 
-            return new MapData { ColorMap = colorArray, HeightMap = noiseArray };
+            return new MapData { HeightMap = noiseArray };
         }
 
         public async UniTask<MeshData> GenerateMeshDataAsync(MapData mapData, MeshGenerationConfig config)

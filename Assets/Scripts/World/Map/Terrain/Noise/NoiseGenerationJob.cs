@@ -7,7 +7,7 @@ using Unity.Mathematics;
 
 #endregion
 
-namespace World.Terrain
+namespace World.Map
 {
     /// <summary>
     ///     使用Job System + Burst编译的柏林噪声生成器

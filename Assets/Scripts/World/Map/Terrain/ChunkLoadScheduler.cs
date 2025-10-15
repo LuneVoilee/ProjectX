@@ -9,7 +9,7 @@ using UnityEngine;
 
 #endregion
 
-namespace World.Terrain
+namespace World.Map
 {
     /// <summary>
     ///     Chunk加载并发调度器

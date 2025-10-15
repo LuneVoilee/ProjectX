@@ -5,7 +5,7 @@ using Random = System.Random;
 
 #endregion
 
-namespace World.Terrain
+namespace World.Map
 {
     public static class PerlinNoise
     {

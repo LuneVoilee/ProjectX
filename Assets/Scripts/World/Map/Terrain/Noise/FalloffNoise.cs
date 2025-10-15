@@ -4,7 +4,7 @@ using UnityEngine;
 
 #endregion
 
-namespace World.Terrain
+namespace World.Map
 {
     public static class FalloffNoise
     {

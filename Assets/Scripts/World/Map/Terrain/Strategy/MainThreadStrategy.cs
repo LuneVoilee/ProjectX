@@ -6,7 +6,7 @@ using Setting;
 
 #endregion
 
-namespace World.Terrain.Strategy
+namespace World.Map
 {
     /// <summary>
     ///     主线程生成策略

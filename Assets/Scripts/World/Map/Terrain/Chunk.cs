@@ -5,7 +5,7 @@ using UnityEngine;
 
 #endregion
 
-namespace World.Terrain
+namespace World.Map
 {
     /// <summary>
     ///     Chunk类 - 地形块的视图表示
@@ -65,19 +65,18 @@ namespace World.Terrain
             m_MeshRenderer = m_MeshObj.AddComponent<MeshRenderer>();
             m_MeshRenderer.material = material;
 
-            SetVisible(false);
+            SetVisible(true);
         }
 
         /// <summary>
-        ///     设置Chunk的网格和纹理数据（由外部加载器调用）
+        ///     设置Chunk的网格数据（由外部加载器调用）
         /// </summary>
-        public void SetMeshData(Mesh mesh, Color[] colorMap)
+        public void SetMeshData(Mesh mesh)
         {
             PLog.Log("Chunk",
-                $"SetMeshData Chunk{Coord}: mesh.vertexCount={mesh.vertexCount}, colorMap.Length={colorMap.Length}, colorMap[0]={colorMap[0]}");
+                $"SetMeshData Chunk{Coord}: mesh.vertexCount={mesh.vertexCount}");
 
             m_MeshFilter.mesh = mesh;
-            MapHelper.DrawTexture(m_MeshRenderer, colorMap);
         }
 
         /// <summary>

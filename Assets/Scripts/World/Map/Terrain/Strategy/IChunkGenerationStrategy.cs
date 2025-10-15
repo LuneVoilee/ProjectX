@@ -6,7 +6,7 @@ using UnityEngine;
 
 #endregion
 
-namespace World.Terrain.Strategy
+namespace World.Map
 {
     /// <summary>
     ///     Chunk生成策略接口 (接口隔离原则 - ISP)
