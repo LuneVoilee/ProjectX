@@ -172,6 +172,12 @@ namespace World.Map
                     var mesh = meshData.ToMesh();
                     chunk.SetMeshData(mesh);
 
+                    // 立即同步数据到Hex系统（临时数据，用完即释放）
+                    if (Hex.HexDataManager.Instance != null)
+                    {
+                        Hex.HexDataManager.Instance.InitializeHexFromChunk(chunkCoord, mapData.HeightMap);
+                    }
+                    // mapData.HeightMap在这里离开作用域，等待GC回收
 
                     if (m_EnableProfiling && sw != null)
                     {
